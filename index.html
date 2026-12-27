@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0c0c0e">
+    <title>فحص الكمبيوتر السريع | المهندس أحمد العثمان</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { cairo: ['Cairo', 'sans-serif'] },
+                    colors: {
+                        appbg: '#0c0c0e',
+                        card: '#18181b',
+                        surface: '#27272a',
+                        borderc: '#3f3f46',
+                        gold: '#f59e0b',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #0c0c0e;
+            color: #fafafa;
+            background-image:
+                radial-gradient(at 12% 0%, rgba(245, 158, 11, 0.10) 0px, transparent 48%),
+                radial-gradient(at 88% 100%, rgba(161, 161, 170, 0.08) 0px, transparent 48%);
+            background-attachment: fixed;
+            min-height: 100vh;
+        }
+        .step-panel { animation: slideUpFade 0.25s ease-out forwards; }
+        @keyframes slideUpFade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .kb-key {
+            transition: all 0.1s ease;
+            user-select: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 9px;
+            font-weight: 700;
+            height: 26px;
+            border-radius: 5px;
+            background-color: #18181b;
+            border: 1px solid #3f3f46;
+            color: #e4e4e7;
+            padding: 0 4px;
+            white-space: nowrap;
+        }
+        .kb-key.pressed {
+            background-color: #f59e0b !important;
+            color: #0c0c0e !important;
+            border-color: #fbbf24 !important;
+            transform: scale(0.95);
+        }
+        .kb-key.active-now { box-shadow: 0 0 8px rgba(245, 158, 11, 0.8); }
+
+        /* تنسيق الطباعة وملف PDF النظيف */
+        @media print {
+            @page {
+                size: A4;
+                margin: 12mm;
+            }
+
+            body {
+                background: #ffffff !important;
+                background-image: none !important;
+                color: #111827 !important;
+                min-height: auto !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            header,
+            nav,
+            #toast,
+            #pixel-overlay,
+            #step-3 .grid.sm\:grid-cols-3 {
+                display: none !important;
+            }
+
+            main {
+                max-width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+
+            #step-3 {
+                display: block !important;
+            }
+
+            #step-3 > div:first-child {
+                background: #ffffff !important;
+                border: 2px solid #d97706 !important;
+                box-shadow: none !important;
+                color: #111827 !important;
+                page-break-inside: avoid;
+            }
+
+            .text-white,
+            .text-zinc-200,
+            .text-zinc-300,
+            .text-zinc-400,
+            .text-zinc-500 {
+                color: #111827 !important;
+            }
+
+            .text-amber-300,
+            .text-amber-400 {
+                color: #b45309 !important;
+            }
+
+            .bg-appbg,
+            .bg-card {
+                background: #f9fafb !important;
+                border-color: #d1d5db !important;
+            }
+
+            footer {
+                background: #ffffff !important;
+                border-top: 1px solid #d1d5db !important;
+                margin-top: 16px !important;
+                padding: 12px 0 0 0 !important;
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased flex flex-col min-h-screen">
+    <!-- Toast -->
+    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 hidden opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-card/95 border border-amber-500/50 text-amber-200 px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 backdrop-blur-md">
+            <i class="fa-solid fa-circle-check text-amber-400 text-lg"></i>
+            <span id="toast-msg" class="text-sm font-bold">تمت العملية بنجاح</span>
+        </div>
+    </div>
+
+    <!-- Dead Pixel Overlay -->
+    <div id="pixel-overlay" class="fixed inset-0 z-50 hidden cursor-pointer flex items-center justify-center select-none" onclick="nextPixelColor()">
+        <div class="bg-black/75 text-white px-5 py-3 rounded-2xl backdrop-blur-md border border-white/20 text-center space-y-1.5 shadow-2xl pointer-events-auto" onclick="event.stopPropagation()">
+            <p class="text-sm font-bold" id="pixel-color-name">اللون: أحمر (1 / 6)</p>
+            <p class="text-xs text-zinc-300">انقر للتبديل • اضغط ESC للخروج</p>
+            <div class="flex items-center justify-center gap-2 pt-2">
+                <button onclick="prevPixelColor()" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold transition">السابق</button>
+                <button onclick="nextPixelColor()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-appbg text-xs font-bold transition">التالي</button>
+                <button onclick="closePixelTest()" class="px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold transition">إنهاء</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="sticky top-0 z-40 border-b border-borderc/60 bg-appbg/90 backdrop-blur-xl">
+        <div class="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-yellow-600 flex items-center justify-center text-appbg shadow-lg shadow-amber-500/20">
+                    <i class="fa-solid fa-laptop-medical text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-extrabold text-white leading-tight">فحص الكمبيوتر السريع</h1>
+                    <p class="text-xs text-zinc-400"><span class="text-amber-400 font-bold">المهندس أحمد العثمان</span> | Eng. Ahmad Alosman</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="bg-card border border-borderc/80 px-3 py-1.5 rounded-xl text-xs">
+                    <span class="text-zinc-400">الصحة:</span>
+                    <strong id="header-health" class="text-amber-400 mr-1">0%</strong>
+                </div>
+                <button onclick="location.reload()" class="px-3 py-1.5 rounded-xl bg-surface hover:bg-rose-500/20 text-zinc-200 hover:text-rose-300 border border-borderc text-xs font-bold transition">
+                    <i class="fa-solid fa-rotate-right ml-1"></i>إعادة ضبط
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
+        <!-- Stepper -->
+        <nav class="mb-6">
+            <div class="grid grid-cols-3 gap-2 bg-card/90 border border-borderc/70 p-2 rounded-2xl">
+                <button onclick="goToStep(1)" id="stepper-btn-1" class="p-2.5 rounded-xl flex items-center justify-center gap-2 border border-amber-500/50 bg-amber-500/15 text-amber-200 text-xs sm:text-sm font-bold">
+                    <span class="w-6 h-6 rounded-full bg-amber-500 text-appbg text-xs flex items-center justify-center font-black">1</span>
+                    الفحص التفاعلي
+                </button>
+                <button onclick="goToStep(2)" id="stepper-btn-2" class="p-2.5 rounded-xl flex items-center justify-center gap-2 border border-transparent text-zinc-400 text-xs sm:text-sm font-bold">
+                    <span class="w-6 h-6 rounded-full bg-surface text-zinc-300 text-xs flex items-center justify-center">2</span>
+                    تقييم السعر
+                </button>
+                <button onclick="goToStep(3)" id="stepper-btn-3" class="p-2.5 rounded-xl flex items-center justify-center gap-2 border border-transparent text-zinc-400 text-xs sm:text-sm font-bold">
+                    <span class="w-6 h-6 rounded-full bg-surface text-zinc-300 text-xs flex items-center justify-center">3</span>
+                    التقرير النهائي
+                </button>
+            </div>
+        </nav>
+
+        <!-- STEP 1 -->
+        <section id="step-1" class="step-panel space-y-5">
+            <div class="bg-card border border-amber-500/30 rounded-3xl p-5 shadow-xl">
+                <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+                    <h2 class="text-sm font-extrabold text-white"><i class="fa-solid fa-microchip text-amber-400 ml-2"></i>معلومات الجهاز المكتشفة من المتصفح</h2>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">قراءة تقريبية آمنة</span>
+                </div>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                    <div class="bg-appbg/80 border border-borderc/60 rounded-2xl p-3">
+                        <span class="block text-[10px] text-zinc-400">المسارات (Threads)</span>
+                        <strong id="sys-cpu" class="text-white text-sm">—</strong>
+                    </div>
+                    <div class="bg-appbg/80 border border-borderc/60 rounded-2xl p-3">
+                        <span class="block text-[10px] text-zinc-400">الرام (حد المتصفح 8GB)</span>
+                        <strong id="sys-ram" class="text-white text-sm">—</strong>
+                    </div>
+                    <div class="bg-appbg/80 border border-borderc/60 rounded-2xl p-3">
+                        <span class="block text-[10px] text-zinc-400">دقة الشاشة</span>
+                        <strong id="sys-screen" class="text-white text-xs">—</strong>
+                    </div>
+                    <div class="bg-appbg/80 border border-borderc/60 rounded-2xl p-3">
+                        <span class="block text-[10px] text-zinc-400">البطارية / الشبكة</span>
+                        <strong id="sys-battery" class="text-amber-300 text-xs">—</strong>
+                    </div>
+                    <div class="col-span-2 md:col-span-4 bg-appbg/80 border border-borderc/60 rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2 flex-wrap">
+                        <span class="text-[11px] text-zinc-400">كرت الشاشة (WebGL):</span>
+                        <strong id="sys-gpu" class="text-zinc-200 text-xs" dir="ltr">—</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-card border border-borderc/80 rounded-3xl p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <h3 class="text-sm font-bold text-white mb-2"><i class="fa-solid fa-display text-amber-400 ml-1"></i>فحص الشاشة (Dead Pixel)</h3>
+                    <button onclick="openPixelTest()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-appbg font-extrabold text-xs transition shadow-lg shadow-amber-500/15">بدء فحص الشاشة بملء الشاشة</button>
+                </div>
+                <div class="md:border-r md:border-borderc/50 md:pr-4">
+                    <h3 class="text-sm font-bold text-white mb-2"><i class="fa-solid fa-volume-high text-amber-400 ml-1"></i>فحص الصوت ستيريو (L / R)</h3>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="playStereoTone('left')" class="py-2 rounded-xl bg-appbg hover:bg-amber-500/20 text-zinc-200 border border-borderc text-xs font-bold">يسرى (L)</button>
+                        <button onclick="playStereoTone('both')" class="py-2 rounded-xl bg-appbg hover:bg-amber-500/20 text-zinc-200 border border-borderc text-xs font-bold">الاثنتين</button>
+                        <button onclick="playStereoTone('right')" class="py-2 rounded-xl bg-appbg hover:bg-amber-500/20 text-zinc-200 border border-borderc text-xs font-bold">يمنى (R)</button>
+                    </div>
+                </div>
+                <div class="md:border-r md:border-borderc/50 md:pr-4">
+                    <h3 class="text-sm font-bold text-white mb-2"><i class="fa-solid fa-temperature-half text-rose-400 ml-1"></i>تقييم الحرارة (°C)</h3>
+                    <div class="flex gap-2">
+                        <input type="number" id="temp-cpu" oninput="evaluateTemps()" placeholder="CPU °C" class="w-full bg-appbg border border-borderc rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-500" dir="ltr">
+                        <input type="number" id="temp-gpu" oninput="evaluateTemps()" placeholder="GPU °C" class="w-full bg-appbg border border-borderc rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-500" dir="ltr">
+                    </div>
+                </div>
+            </div>
+
+            <!-- FULL KEYBOARD TESTER -->
+            <div class="bg-card border border-amber-500/35 rounded-3xl p-5 shadow-xl space-y-3">
+                <div class="flex justify-between items-center flex-wrap gap-2">
+                    <h3 class="text-sm font-extrabold text-white"><i class="fa-solid fa-keyboard text-amber-400 ml-1.5"></i>اختبار الكيبورد الكامل (جميع الأزرار + Numpad)</h3>
+                    <div class="flex items-center gap-3 text-xs">
+                        <span class="text-zinc-400">آخر زر: <strong id="kb-last" class="text-amber-300" dir="ltr">—</strong></span>
+                        <span class="font-bold text-amber-400">مفحوص: <span id="kb-count">0</span> / <span id="kb-total">0</span></span>
+                        <button onclick="resetKeyboard()" class="text-[11px] font-bold text-zinc-400 hover:text-amber-300">تصفير</button>
+                    </div>
+                </div>
+                <div class="bg-appbg p-3 rounded-2xl border border-borderc/70 overflow-x-auto" dir="ltr">
+                    <div class="flex gap-3 min-w-[820px] justify-center items-start">
+                        <div id="kb-main" class="space-y-1"></div>
+                        <div id="kb-nav" class="space-y-1 flex flex-col justify-between"></div>
+                        <div id="kb-numpad" class="space-y-1"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mouse & Speed Test -->
+            <div class="bg-card border border-amber-500/35 rounded-3xl p-5 shadow-xl space-y-3">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-computer-mouse text-amber-400"></i>
+                        فحص الماوس والتاتش باد + قياس سرعة الفأرة
+                    </h3>
+                    <button onclick="resetMouseStats()" class="text-[11px] font-bold text-zinc-400 hover:text-amber-300 transition">تصفير العدادات</button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div id="mouse-test-pad" onmousedown="handleMousePad(event)" oncontextmenu="return false;" onwheel="handleMouseWheel(event)" onmousemove="trackMouseSpeed(event)"
+                         class="md:col-span-2 bg-appbg border-2 border-dashed border-amber-500/40 hover:border-amber-400 rounded-2xl p-6 text-center cursor-crosshair select-none transition flex flex-col items-center justify-center gap-1.5 min-h-[120px]">
+                        <i class="fa-solid fa-gauge-high text-amber-400 text-2xl"></i>
+                        <strong class="text-xs text-white">حرّك الفأرة بسرعة هنا، وانقر (يمين / يسار / وسط) أو مرّر العجلة</strong>
+                        <span id="mouse-status" class="text-[11px] text-amber-300 font-bold">بانتظار الحركة أو النقر...</span>
+                    </div>
+                    <div class="grid grid-cols-2 md:grid-cols-1 gap-2.5 text-xs">
+                        <div class="bg-appbg/90 border border-borderc/70 rounded-2xl p-3 flex items-center justify-between">
+                            <span class="text-zinc-400">السرعة الحالية:</span>
+                            <strong id="mouse-speed-now" class="text-amber-400 text-sm" dir="ltr">0 px/s</strong>
+                        </div>
+                        <div class="bg-appbg/90 border border-borderc/70 rounded-2xl p-3 flex items-center justify-between">
+                            <span class="text-zinc-400">أعلى سرعة:</span>
+                            <strong id="mouse-speed-max" class="text-white text-sm" dir="ltr">0 px/s</strong>
+                        </div>
+                        <div class="bg-appbg/90 border border-borderc/70 rounded-2xl p-3 flex items-center justify-between col-span-2 md:col-span-1">
+                            <span class="text-zinc-400">معدل الاستجابة:</span>
+                            <strong id="mouse-hz" class="text-zinc-200 text-sm" dir="ltr">0 Hz</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Checklist -->
+            <div class="bg-card border border-borderc/80 rounded-3xl p-5">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-sm font-extrabold text-white"><i class="fa-solid fa-list-check text-amber-400 ml-1"></i>قائمة الفحص الفني (تُخصم الأعطال تلقائياً من السعر)</h3>
+                    <button onclick="markAllPass()" class="px-3 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/35 text-xs font-bold">تحديد الكل سليم</button>
+                </div>
+                <div id="checklist-container" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+            </div>
+
+            <div class="flex justify-end">
+                <button onclick="goToStep(2)" class="px-6 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-appbg font-extrabold text-sm shadow-lg shadow-amber-500/20">الانتقال إلى تقييم السعر ←</button>
+            </div>
+        </section>
+
+        <!-- STEP 2 -->
+        <section id="step-2" class="step-panel hidden space-y-5">
+            <!-- Dynamic Laptop Preview Card -->
+            <div class="bg-card border border-amber-500/35 rounded-3xl p-4 flex flex-col sm:flex-row items-center gap-4 shadow-xl">
+                <div id="laptop-preview-box" class="w-full sm:w-44 h-28 rounded-2xl bg-appbg border border-borderc/80 flex items-center justify-center overflow-hidden shrink-0">
+                    <img id="laptop-preview-img" class="w-full h-full object-contain hidden" alt="صورة اللابتوب" />
+                    <div id="laptop-preview-fallback" class="text-center p-2">
+                        <i class="fa-solid fa-laptop text-4xl text-amber-400"></i>
+                        <p id="laptop-preview-brand" class="text-[11px] font-black text-white mt-1">HP Pavilion</p>
+                    </div>
+                </div>
+                <div class="flex-1 text-center sm:text-right space-y-1.5">
+                    <h3 id="preview-title" class="text-base font-black text-white">HP Pavilion</h3>
+                    <p class="text-xs text-zinc-400">يتحدث الاسم والصورة تلقائياً حسب الماركة والسلسلة المختارة</p>
+                    <a id="preview-google-link" href="https://www.google.com/search?tbm=isch&q=HP+Pavilion+laptop" target="_blank" rel="noopener noreferrer"
+                       class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 text-xs font-bold transition">
+                        <i class="fa-brands fa-google"></i> عرض صور الموديل الحقيقية
+                    </a>
+                </div>
+            </div>
+
+            <div class="bg-card border border-borderc/80 rounded-3xl p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- Brand -->
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">1. الماركة العالمية</label>
+                    <select id="val-brand" onchange="updateBrandSeries()" class="w-full bg-appbg border border-borderc rounded-xl px-3 py-2.5 text-sm text-white">
+                        <option value="HP" selected>HP</option>
+                        <option value="Dell">Dell</option>
+                        <option value="Lenovo">Lenovo</option>
+                        <option value="ASUS">ASUS</option>
+                        <option value="Acer">Acer</option>
+                        <option value="Apple">Apple (MacBook)</option>
+                        <option value="MSI">MSI</option>
+                        <option value="Gigabyte">Gigabyte</option>
+                        <option value="Razer">Razer</option>
+                        <option value="Alienware">Alienware</option>
+                        <option value="Samsung">Samsung</option>
+                        <option value="LG">LG</option>
+                        <option value="Huawei">Huawei</option>
+                        <option value="Honor">Honor</option>
+                        <option value="Microsoft">Microsoft Surface</option>
+                        <option value="Xiaomi">Xiaomi / Redmi</option>
+                        <option value="Toshiba">Toshiba / Dynabook</option>
+                        <option value="Fujitsu">Fujitsu</option>
+                        <option value="Panasonic">Panasonic</option>
+                        <option value="Sony">Sony VAIO</option>
+                        <option value="Realme">Realme</option>
+                        <option value="Gateway">Gateway</option>
+                        <option value="Medion">Medion</option>
+                        <option value="Other">ماركة أخرى</option>
+                    </select>
+                </div>
+
+                <!-- Dynamic Series Dropdown -->
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">2. السلسلة / العائلة (تلقائي حسب الماركة)</label>
+                    <select id="val-series" onchange="calculateValuation()" class="w-full bg-appbg border border-borderc rounded-xl px-3 py-2.5 text-sm text-amber-200 font-bold"></select>
+                </div>
+
+                <!-- Exact Model Number -->
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">رقم الموديل الدقيق (اختياري — مثال: 840 G8 / 5520 / T14 Gen 2)</label>
+                    <input type="text" id="val-model" oninput="calculateValuation()" placeholder="أدخل رقم الموديل إن وجد" class="w-full bg-appbg border border-borderc rounded-xl px-4 py-2.5 text-sm text-white">
+                </div>
+
+                <!-- CPU Vendor -->
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">الشركة المصنّعة للمعالج</label>
+                    <select id="val-cpu-vendor" onchange="updateCpuOptions()" class="w-full bg-appbg border border-sky-500/60 rounded-xl px-3 py-2.5 text-sm text-sky-300 font-bold">
+                        <option value="intel" selected>Intel (إنتل)</option>
+                        <option value="amd">AMD Ryzen (رايزن)</option>
+                        <option value="apple">Apple Silicon (M-Series)</option>
+                    </select>
+                </div>
+
+                <!-- CPU Tier -->
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">فئة المعالج</label>
+                    <select id="val-cpu" onchange="calculateValuation()" class="w-full bg-appbg border border-sky-500/60 rounded-xl px-3 py-2.5 text-sm text-sky-300 font-bold"></select>
+                </div>
+
+                <!-- CPU Generation + Custom Manual Input -->
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">رقم جيل المعالج (الكلي)</label>
+                    <select id="val-gen" onchange="toggleCustomCpuGen(); calculateValuation();" class="w-full bg-appbg border border-sky-500/60 rounded-xl px-3 py-2.5 text-xs sm:text-sm text-sky-300 font-bold" dir="ltr"></select>
+                </div>
+
+                <div id="custom-cpu-wrap" class="hidden sm:col-span-2">
+                    <label class="block text-xs font-bold text-amber-300 mb-1">أدخل رقم المعالج الكلي يدوياً (مثال: i7-11800H أو Ryzen 7 5800H)</label>
+                    <input type="text" id="val-cpu-custom" oninput="calculateValuation()" placeholder="اكتب موديل المعالج الكامل..." class="w-full bg-appbg border border-amber-500/60 rounded-xl px-3 py-2.5 text-sm text-white outline-none" dir="ltr">
+                </div>
+
+                <!-- CPU Clock Speed / Frequency (Full List) -->
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">تردد / سرعة المعالج (Clock Speed - GHz)</label>
+                    <select id="val-cpu-freq" onchange="calculateValuation()" class="w-full bg-appbg border border-sky-500/60 rounded-xl px-3 py-2.5 text-xs sm:text-sm text-sky-300 font-bold" dir="ltr">
+                        <option value="-10">1.0 – 1.4 GHz (توفير طاقة منخفض)</option>
+                        <option value="-5">1.5 – 1.8 GHz (اقتصادي)</option>
+                        <option value="0">1.9 – 2.2 GHz (قياسي)</option>
+                        <option value="5" selected>2.3 – 2.6 GHz (متوسط)</option>
+                        <option value="10">2.7 – 3.0 GHz (قوي)</option>
+                        <option value="15">3.1 – 3.4 GHz (مرتفع)</option>
+                        <option value="20">3.5 – 3.8 GHz (أداء عالٍ)</option>
+                        <option value="28">3.9 – 4.2 GHz (H / Gaming)</option>
+                        <option value="35">4.3 – 4.6 GHz (Turbo عالٍ)</option>
+                        <option value="45">4.7 – 5.0 GHz (HX / احترافي)</option>
+                        <option value="55">5.1 – 5.4 GHz (فائق السرعة)</option>
+                        <option value="70">5.5 – 6.0+ GHz (أعلى فئة)</option>
+                    </select>
+                </div>
+
+                <!-- RAM -->
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">الرام (RAM)</label>
+                    <select id="val-ram" onchange="calculateValuation()" class="w-full bg-appbg border border-emerald-500/60 rounded-xl px-3 py-2.5 text-sm text-emerald-300 font-bold">
+                        <option value="4">4GB</option><option value="8">8GB</option><option value="16" selected>16GB</option>
+                        <option value="24">24GB</option><option value="32">32GB</option><option value="64">64GB</option>
+                    </select>
+                </div>
+
+                <!-- Charger -->
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">الشاحن</label>
+                    <select id="val-charger" onchange="calculateValuation()" class="w-full bg-appbg border border-borderc rounded-xl px-3 py-2.5 text-sm text-white">
+                        <option value="original" selected>أصلي مرفق</option><option value="generic">تجاري</option><option value="missing">غير موجود</option>
+                    </select>
+                </div>
+
+                <!-- Display Resolution & Full Refresh Rates -->
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">دقة الشاشة (Resolution)</label>
+                    <select id="val-display" onchange="calculateValuation()" class="w-full bg-appbg border border-borderc rounded-xl px-3 py-2.5 text-sm text-white">
+                        <option value="-15">HD (1366×768)</option>
+                        <option value="-5">HD+ (1600×900)</option>
+                        <option value="0" selected>FHD (1920×1080)</option>
+                        <option value="15">FHD+ (1920×1200)</option>
+                        <option value="40">2K / QHD (2560×1440 / 1600)</option>
+                        <option value="65">3K / Retina (2880×1800 / 3000×2000)</option>
+                        <option value="95">4K / UHD / OLED</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">تردد الشاشة (Refresh Rate)</label>
+                    <select id="val-refresh-rate" onchange="calculateValuation()" class="w-full bg-appbg border border-borderc rounded-xl px-3 py-2.5 text-sm text-cyan-300 font-bold" dir="ltr">
+                        <option value="0" selected>60 Hz</option>
+                        <option value="5">75 Hz</option>
+                        <option value="12">90 Hz</option>
+                        <option value="18">100 Hz</option>
+                        <option value="25">120 Hz</option>
+                        <option value="35">144 Hz</option>
+                        <option value="45">165 Hz</option>
+                        <option value="55">180 Hz</option>
+                        <option value="70">240 Hz</option>
+                        <option value="85">300 Hz</option>
+                        <option value="105">360 Hz</option>
+                        <option value="130">480 Hz</option>
+                    </select>
+                </div>
+
+                <!-- Expanded GPU Selector (Separate GTX & RTX, More Vendors) -->
+                <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3 bg-appbg/60 border border-amber-500/30 rounded-2xl p-3.5">
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1">الشركة / الفئة للكرت</label>
+                        <select id="val-gpu-vendor" onchange="updateGpuModels()" class="w-full bg-card border border-borderc rounded-xl px-3 py-2 text-xs font-bold text-white" dir="ltr">
+                            <option value="integrated" selected>Integrated (مدمج)</option>
+                            <option value="nvidia_mx">NVIDIA GT / MX</option>
+                            <option value="nvidia_gtx">NVIDIA GeForce GTX</option>
+                            <option value="nvidia_rtx">NVIDIA GeForce RTX</option>
+                            <option value="nvidia_quadro">NVIDIA Quadro / RTX A / Ada</option>
+                            <option value="amd_rx">AMD Radeon RX</option>
+                            <option value="amd_pro">AMD Radeon Pro (Workstation)</option>
+                            <option value="intel_arc">Intel Arc</option>
+                            <option value="apple_gpu">Apple GPU (M-Series)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1">موديل كرت الشاشة</label>
+                        <select id="val-gpu-model" onchange="calculateValuation()" class="w-full bg-card border border-borderc rounded-xl px-3 py-2 text-xs font-bold text-amber-200" dir="ltr"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1">سعة الكرت (VRAM)</label>
+                        <select id="val-gpu-vram" onchange="toggleCustomVram(); calculateValuation();" class="w-full bg-card border border-borderc rounded-xl px-3 py-2 text-xs text-white" dir="ltr">
+                            <option value="0" selected>Shared (مدمج)</option>
+                            <option value="2">2 GB</option>
+                            <option value="3">3 GB</option>
+                            <option value="4">4 GB</option>
+                            <option value="6">6 GB</option>
+                            <option value="8">8 GB</option>
+                            <option value="12">12 GB</option>
+                            <option value="16">16 GB</option>
+                            <option value="24">24 GB</option>
+                            <option value="custom">مخصص (GB)</option>
+                        </select>
+                    </div>
+                    <div id="custom-vram-wrap" class="hidden sm:col-span-1">
+                        <label class="block text-xs font-bold text-amber-300 mb-1">سعة VRAM مخصصة (GB)</label>
+                        <input type="number" id="val-gpu-vram-custom" min="1" max="64" oninput="calculateValuation()" placeholder="مثال: 10" class="w-full bg-card border border-amber-500/60 rounded-xl px-3 py-2 text-xs text-white outline-none" dir="ltr">
+                    </div>
+                    <div class="sm:col-span-3 flex items-center justify-between bg-card/80 border border-borderc/70 rounded-xl px-3.5 py-2 text-xs">
+                        <span class="text-zinc-400">إجمالي ما يفتحه الكرت تقريباً (VRAM + Shared):</span>
+                        <strong id="val-gpu-total-open" class="text-amber-400" dir="ltr">—</strong>
+                    </div>
+                </div>
+
+                <!-- Storage Type + Capacity + Custom -->
+                <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1">نوع التخزين (HDD / SSD)</label>
+                        <select id="val-storage-type" onchange="calculateValuation()" class="w-full bg-appbg border border-borderc rounded-xl px-3 py-2.5 text-sm text-white">
+                            <option value="ssd" selected>SSD / NVMe</option>
+                            <option value="hdd">HDD</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1">سعة التخزين</label>
+                        <select id="val-storage-cap" onchange="toggleCustomStorage(); calculateValuation();" class="w-full bg-appbg border border-borderc rounded-xl px-3 py-2.5 text-sm text-white">
+                            <option value="128">128GB</option>
+                            <option value="256">256GB</option>
+                            <option value="512" selected>512GB</option>
+                            <option value="1024">1TB (1024GB)</option>
+                            <option value="2048">2TB (2048GB)</option>
+                            <option value="custom">مخصص (أدخل السعة)</option>
+                        </select>
+                    </div>
+                    <div id="custom-storage-wrap" class="hidden">
+                        <label class="block text-xs font-bold text-amber-300 mb-1">السعة المخصصة (GB)</label>
+                        <input type="number" id="val-storage-custom" min="16" max="16384" oninput="calculateValuation()" placeholder="مثال: 500 أو 320" class="w-full bg-appbg border border-amber-500/60 rounded-xl px-3 py-2.5 text-sm text-white outline-none" dir="ltr">
+                    </div>
+                </div>
+
+                <!-- Currency -->
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">الدولة والعملة</label>
+                    <select id="val-currency" onchange="calculateValuation()" class="w-full bg-appbg border border-borderc rounded-xl px-3 py-2.5 text-sm text-white">
+                        <option value="SYP">سوريا (SYP)</option><option value="TRY">تركيا (TRY)</option>
+                        <option value="USD" selected>الولايات المتحدة (USD)</option><option value="SAR">السعودية (SAR)</option>
+                    </select>
+                </div>
+
+                <!-- Manual Exchange Rate Override & Defect Deduction -->
+                <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1">سعر الصرف اليدوي (اختياري)</label>
+                        <input type="number" id="val-custom-rate" oninput="calculateValuation()" placeholder="اتركه فارغاً للسعر الافتراضي" class="w-full bg-appbg border border-borderc rounded-xl px-3 py-2.5 text-sm text-white" dir="ltr">
+                    </div>
+                    <div class="bg-appbg/80 border border-amber-500/30 rounded-xl px-3 py-2 flex items-center justify-between text-xs">
+                        <span class="text-zinc-400">الخصم التلقائي من الفحص:</span>
+                        <strong id="val-defect-deduction" class="text-rose-400" dir="ltr">-$0</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-gradient-to-br from-card via-appbg to-card border border-amber-500/40 rounded-3xl p-6 text-center shadow-xl">
+                <p class="text-xs font-bold text-amber-400 mb-1">النطاق السعري التقديري</p>
+                <div id="val-price-range" class="text-3xl sm:text-4xl font-black text-white" dir="ltr">$270 - $320</div>
+                <p id="val-price-usd-sub" class="hidden text-xs font-bold text-zinc-300 mt-1" dir="ltr"></p>
+            </div>
+
+            <div class="flex justify-between">
+                <button onclick="goToStep(1)" class="px-5 py-2.5 rounded-xl bg-card border border-borderc text-zinc-200 text-xs font-bold">→ العودة للفحص</button>
+                <button onclick="goToStep(3)" class="px-6 py-2.5 rounded-xl bg-amber-500 text-appbg text-xs font-extrabold">عرض التقرير النهائي ←</button>
+            </div>
+        </section>
+
+        <!-- STEP 3 -->
+        <section id="step-3" class="step-panel hidden space-y-5">
+            <div class="bg-card border border-borderc rounded-3xl p-6 space-y-5 shadow-2xl">
+                <div class="flex justify-between items-center border-b border-borderc/80 pb-4">
+                    <div>
+                        <h2 class="text-lg font-black text-white">المهندس أحمد العثمان | Eng. Ahmad Alosman</h2>
+                        <p class="text-xs text-amber-400 font-bold">تقرير فحص الكمبيوتر السريع</p>
+                    </div>
+                    <strong id="rep-health" class="text-2xl font-black text-amber-400">0%</strong>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-center">
+                    <div class="bg-appbg rounded-2xl p-3 border border-borderc/70">
+                        <span class="block text-[11px] text-zinc-400">الماركة والموديل</span>
+                        <strong id="rep-model" class="text-sm text-white">—</strong>
+                    </div>
+                    <div class="bg-appbg rounded-2xl p-3 border border-borderc/70">
+                        <span class="block text-[11px] text-zinc-400">المعالج والتردد</span>
+                        <strong id="rep-cpu" class="text-[11px] text-amber-300">—</strong>
+                    </div>
+                    <div class="bg-appbg rounded-2xl p-3 border border-borderc/70">
+                        <span class="block text-[11px] text-zinc-400">كرت الشاشة والتخزين</span>
+                        <strong id="rep-gpu-storage" class="text-[11px] text-white" dir="ltr">—</strong>
+                    </div>
+                    <div class="bg-appbg rounded-2xl p-3 border border-borderc/70">
+                        <span class="block text-[11px] text-zinc-400">السعر التقديري</span>
+                        <strong id="rep-price" class="text-sm text-amber-400" dir="ltr">—</strong>
+                    </div>
+                </div>
+                <div id="rep-checklist" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <button onclick="window.print()" class="py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-appbg font-extrabold text-sm">طباعة / PDF</button>
+                <button onclick="copyFullReport()" class="py-3 rounded-2xl bg-card border border-borderc text-white font-bold text-sm">نسخ التقرير</button>
+                <button onclick="sendWhatsApp()" class="py-3 rounded-2xl bg-surface hover:bg-zinc-600 text-white font-bold text-sm">إرسال واتساب</button>
+            </div>
+        </section>
+    </main>
+
+    <footer class="mt-auto border-t border-borderc/60 bg-card/50 py-5">
+        <div class="max-w-5xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-right">
+            <div class="space-y-1">
+                <p class="text-sm font-extrabold text-white">المهندس أحمد العثمان <span class="text-zinc-500 font-normal">|</span> <span class="text-amber-400">Eng. Ahmad Alosman</span></p>
+                <p class="text-xs text-zinc-300">صُمِّم لخدمتكم — لا تنسونا من صالح دعائكم</p>
+            </div>
+            <a href="https://t.me/AHMADALOSMAN" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 text-xs font-bold transition">
+                <i class="fa-brands fa-telegram text-base"></i> @AHMADALOSMAN
+            </a>
+        </div>
+    </footer>
+
+    <script>
+        const RATES = { USD: 1, SYP: 13000, TRY: 35.5, SAR: 3.75 };
+        const MARKET_FACTOR = { USD: 1.0, SAR: 1.03, TRY: 1.06, SYP: 1.08 };
+        const LAPTOP_IMAGES = {};
+
+        const BRAND_SERIES = {
+            HP: ['Pavilion', 'Envy', 'Spectre', 'EliteBook', 'ProBook', 'ZBook (Workstation)', 'Omen (Gaming)', 'Victus (Gaming)', 'HP Laptop / 15s', 'Chromebook'],
+            Dell: ['Latitude', 'Inspiron', 'XPS', 'Precision (Workstation)', 'Vostro', 'Dell G15 / G16 (Gaming)', 'Alienware'],
+            Lenovo: ['ThinkPad', 'IdeaPad', 'Legion (Gaming)', 'LOQ (Gaming)', 'Yoga', 'ThinkBook', 'Flex', 'Chromebook'],
+            ASUS: ['ZenBook', 'VivoBook', 'ROG Strix / Zephyrus', 'TUF Gaming', 'ExpertBook', 'ProArt StudioBook', 'Chromebook'],
+            Acer: ['Aspire', 'Swift', 'Spin', 'Nitro (Gaming)', 'Predator (Gaming)', 'TravelMate', 'Extensa', 'Chromebook'],
+            Apple: ['MacBook Air', 'MacBook Pro 13"', 'MacBook Pro 14"', 'MacBook Pro 15"', 'MacBook Pro 16"'],
+            MSI: ['Stealth', 'Raider / Titan', 'Katana / Cyborg', 'Thin GF', 'Prestige', 'Modern', 'Creator', 'Summit'],
+            Gigabyte: ['AORUS (Gaming)', 'G5 / G6 / G7', 'AERO (Creator)'],
+            Razer: ['Blade 14', 'Blade 15', 'Blade 16', 'Blade 17 / 18'],
+            Alienware: ['m15 / m16 / m18', 'x14 / x15 / x16 / x17', 'Area-51m'],
+            Samsung: ['Galaxy Book', 'Galaxy Book Pro', 'Galaxy Book Ultra', 'Galaxy Book3 / Book4 360', 'Notebook'],
+            LG: ['LG Gram', 'LG Gram Pro', 'LG UltraPC'],
+            Huawei: ['MateBook D14 / D15 / D16', 'MateBook X Pro', 'MateBook 14 / 16'],
+            Honor: ['MagicBook 14 / 15 / 16', 'MagicBook X', 'MagicBook Pro'],
+            Microsoft: ['Surface Laptop', 'Surface Laptop Studio', 'Surface Pro', 'Surface Book'],
+            Xiaomi: ['RedmiBook', 'Xiaomi Notebook Pro', 'Mi Gaming Laptop'],
+            Toshiba: ['Satellite', 'Portege', 'Tecra', 'Dynabook'],
+            Fujitsu: ['LifeBook', 'Celsius (Workstation)'],
+            Panasonic: ['Toughbook', "Let's Note"],
+            Sony: ['VAIO S / Z / F / E'],
+            Realme: ['Realme Book Slim', 'Realme Book Prime'],
+            Gateway: ['Ultra Slim', 'Creator Series'],
+            Medion: ['Akoya', 'Erazer (Gaming)'],
+            Other: ['سلسلة عامة / قياسية', 'Workstation', 'Gaming', 'Ultrabook']
+        };
+
+        const CPU_DATA = {
+            intel: {
+                tiers: [
+                    { label: 'Intel Celeron / Pentium', base: 65 },
+                    { label: 'Intel Core i3', base: 110 },
+                    { label: 'Intel Core i5', base: 170, selected: true },
+                    { label: 'Intel Core i7', base: 235 },
+                    { label: 'Intel Core i9', base: 320 },
+                    { label: 'Intel Core Ultra 5', base: 280 },
+                    { label: 'Intel Core Ultra 7', base: 350 },
+                    { label: 'Intel Core Ultra 9', base: 430 },
+                    { label: 'Intel Xeon', base: 290 }
+                ],
+                gens: [
+                    { label: 'Gen 1 (1xxx / 3xx-8xx)', m: 0.35 },
+                    { label: 'Gen 2 (2xxx)', m: 0.40 },
+                    { label: 'Gen 3 (3xxx)', m: 0.45 },
+                    { label: 'Gen 4 (4xxx)', m: 0.50 },
+                    { label: 'Gen 5 (5xxx)', m: 0.56 },
+                    { label: 'Gen 6 (6xxx)', m: 0.66 },
+                    { label: 'Gen 7 (7xxx)', m: 0.74 },
+                    { label: 'Gen 8 (8xxx)', m: 0.88 },
+                    { label: 'Gen 9 (9xxx)', m: 0.96 },
+                    { label: 'Gen 10 (10xxx)', m: 1.12 },
+                    { label: 'Gen 11 (11xxx)', m: 1.22, selected: true },
+                    { label: 'Gen 12 (12xxx)', m: 1.45 },
+                    { label: 'Gen 13 (13xxx)', m: 1.58 },
+                    { label: 'Gen 14 (14xxx / Ultra 1xx-2xx)', m: 1.85 },
+                    { label: 'custom', m: 1.0, display: 'مخصص (إدخال يدوي)' }
+                ]
+            },
+            amd: {
+                tiers: [
+                    { label: 'AMD Athlon', base: 70 },
+                    { label: 'AMD Ryzen 3', base: 110 },
+                    { label: 'AMD Ryzen 5', base: 175, selected: true },
+                    { label: 'AMD Ryzen 7', base: 240 },
+                    { label: 'AMD Ryzen 9', base: 330 },
+                    { label: 'AMD Threadripper', base: 450 }
+                ],
+                gens: [
+                    { label: '1000 Series (1xxx)', m: 0.58 },
+                    { label: '2000 Series (2xxx)', m: 0.68 },
+                    { label: '3000 Series (3xxx)', m: 0.80 },
+                    { label: '4000 Series (4xxxH/U)', m: 1.05 },
+                    { label: '5000 Series (5xxxH/U)', m: 1.22, selected: true },
+                    { label: '6000 Series (6xxxH/U)', m: 1.42 },
+                    { label: '7000 Series (7xxxH/U/HS/HX)', m: 1.60 },
+                    { label: '8000 / 9000 / Ryzen AI (8xxx/9xxx)', m: 1.85 },
+                    { label: 'custom', m: 1.0, display: 'مخصص (إدخال يدوي)' }
+                ]
+            },
+            apple: {
+                tiers: [
+                    { label: 'Apple M-Series', base: 360, selected: true },
+                    { label: 'Apple M-Series Pro', base: 580 },
+                    { label: 'Apple M-Series Max', base: 820 }
+                ],
+                gens: [
+                    { label: 'M1 (2020–2021)', m: 0.90 },
+                    { label: 'M2 (2022–2023)', m: 1.15, selected: true },
+                    { label: 'M3 (2023–2024)', m: 1.40 },
+                    { label: 'M4 (2024–2025)', m: 1.65 },
+                    { label: 'custom', m: 1.0, display: 'مخصص (إدخال يدوي)' }
+                ]
+            }
+        };
+
+        const GPU_LIST = {
+            integrated: [
+                { label: 'Intel HD Graphics', p: 0 },
+                { label: 'Intel UHD Graphics', p: 0 },
+                { label: 'Intel Iris Xe Graphics', p: 10 },
+                { label: 'Intel Arc Integrated', p: 18 },
+                { label: 'AMD Radeon Vega 3 / 6 / 8', p: 5 },
+                { label: 'AMD Radeon 660M / 680M / 780M / 890M', p: 20 }
+            ],
+            nvidia_mx: [
+                { label: 'NVIDIA GeForce 920MX / 930MX / 940MX', p: 20 },
+                { label: 'NVIDIA MX110 / MX130 / MX150', p: 28 },
+                { label: 'NVIDIA MX230 / MX250', p: 35 },
+                { label: 'NVIDIA MX330 / MX350', p: 42 },
+                { label: 'NVIDIA MX450', p: 50 },
+                { label: 'NVIDIA MX550 / MX570', p: 60 }
+            ],
+            nvidia_gtx: [
+                { label: 'NVIDIA GTX 950M / 960M', p: 35 },
+                { label: 'NVIDIA GTX 970M / 980M', p: 45 },
+                { label: 'NVIDIA GTX 1050', p: 55 },
+                { label: 'NVIDIA GTX 1050 Ti', p: 65 },
+                { label: 'NVIDIA GTX 1060', p: 75 },
+                { label: 'NVIDIA GTX 1070', p: 90 },
+                { label: 'NVIDIA GTX 1080', p: 110 },
+                { label: 'NVIDIA GTX 1650', p: 85 },
+                { label: 'NVIDIA GTX 1650 Ti', p: 95 },
+                { label: 'NVIDIA GTX 1660 Ti', p: 120 }
+            ],
+            nvidia_rtx: [
+                { label: 'NVIDIA RTX 2050', p: 110 },
+                { label: 'NVIDIA RTX 2060', p: 135 },
+                { label: 'NVIDIA RTX 2070', p: 160 },
+                { label: 'NVIDIA RTX 2080', p: 195 },
+                { label: 'NVIDIA RTX 3050', p: 150 },
+                { label: 'NVIDIA RTX 3050 Ti', p: 165 },
+                { label: 'NVIDIA RTX 3060', p: 215 },
+                { label: 'NVIDIA RTX 3070', p: 280 },
+                { label: 'NVIDIA RTX 3070 Ti', p: 310 },
+                { label: 'NVIDIA RTX 3080', p: 380 },
+                { label: 'NVIDIA RTX 3080 Ti', p: 420 },
+                { label: 'NVIDIA RTX 4050', p: 225 },
+                { label: 'NVIDIA RTX 4060', p: 310 },
+                { label: 'NVIDIA RTX 4070', p: 430 },
+                { label: 'NVIDIA RTX 4080', p: 600 },
+                { label: 'NVIDIA RTX 4090', p: 780 },
+                { label: 'NVIDIA RTX 5050', p: 320 },
+                { label: 'NVIDIA RTX 5060', p: 420 },
+                { label: 'NVIDIA RTX 5070', p: 560 },
+                { label: 'NVIDIA RTX 5080', p: 750 }
+            ],
+            nvidia_quadro: [
+                { label: 'Quadro M1000M / M2000M', p: 60 },
+                { label: 'Quadro P1000 / P2000 / P3000', p: 85 },
+                { label: 'Quadro T500 / T600', p: 95 },
+                { label: 'Quadro T1000 / T2000', p: 120 },
+                { label: 'RTX A500 / A1000', p: 165 },
+                { label: 'RTX A2000', p: 215 },
+                { label: 'RTX A3000 / A4000', p: 330 },
+                { label: 'RTX A5000 / A5500', p: 460 },
+                { label: 'RTX 2000 / 3000 Ada Gen', p: 420 },
+                { label: 'RTX 4000 / 5000 Ada Gen', p: 620 }
+            ],
+            amd_rx: [
+                { label: 'AMD Radeon RX 5300M / 5500M', p: 80 },
+                { label: 'AMD Radeon RX 5600M', p: 105 },
+                { label: 'AMD Radeon RX 6500M', p: 130 },
+                { label: 'AMD Radeon RX 6600M / 6650M', p: 165 },
+                { label: 'AMD Radeon RX 6700M / 6700S', p: 215 },
+                { label: 'AMD Radeon RX 6800M / 6850M', p: 265 },
+                { label: 'AMD Radeon RX 7600M / 7600S', p: 255 },
+                { label: 'AMD Radeon RX 7700S / 7900M', p: 340 }
+            ],
+            amd_pro: [
+                { label: 'AMD Radeon Pro WX 3100 / 3200', p: 75 },
+                { label: 'AMD Radeon Pro 5300M / 5500M', p: 120 },
+                { label: 'AMD Radeon Pro W6600M', p: 210 }
+            ],
+            intel_arc: [
+                { label: 'Intel Arc A350M / A370M', p: 70 },
+                { label: 'Intel Arc A530M / A550M', p: 120 },
+                { label: 'Intel Arc A730M / A770M', p: 185 }
+            ],
+            apple_gpu: [
+                { label: 'Apple M1 / M2 GPU (7–10 Core)', p: 0 },
+                { label: 'Apple M1 / M2 / M3 Pro GPU (14–19 Core)', p: 90 },
+                { label: 'Apple M1 / M2 / M3 / M4 Max GPU (24–40 Core)', p: 210 }
+            ]
+        };
+
+        const checklist = [
+            { id: 'battery', title: 'البطارية والشاحن', icon: 'fa-battery-full', status: 'unchecked' },
+            { id: 'screen', title: 'الشاشة والإضاءة', icon: 'fa-display', status: 'unchecked' },
+            { id: 'keyboard', title: 'الكيبورد والتاتش باد', icon: 'fa-keyboard', status: 'unchecked' },
+            { id: 'mouse', title: 'الماوس والسرعة', icon: 'fa-computer-mouse', status: 'unchecked' },
+            { id: 'sound', title: 'الصوت والمايكروفون', icon: 'fa-volume-high', status: 'unchecked' },
+            { id: 'ports', title: 'المنافذ و USB', icon: 'fa-plug', status: 'unchecked' },
+            { id: 'perf', title: 'الأداء والحرارة', icon: 'fa-temperature-half', status: 'unchecked' },
+            { id: 'body', title: 'الهيكل والبدي', icon: 'fa-laptop', status: 'unchecked' }
+        ];
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            t.classList.remove('hidden'); requestAnimationFrame(() => t.classList.remove('opacity-0'));
+            setTimeout(() => { t.classList.add('opacity-0'); setTimeout(() => t.classList.add('hidden'), 300); }, 2000);
+        }
+
+        function autoMark(id, status) {
+            const item = checklist.find(i => i.id === id);
+            if (item && (item.status === 'unchecked' || id === 'perf')) {
+                item.status = status; renderChecklist();
+            }
+        }
+
+        function applyDynamicColors() {
+            const cpuVendor = document.getElementById('val-cpu-vendor').value;
+            const cpuVendorEl = document.getElementById('val-cpu-vendor');
+            const cpuEl = document.getElementById('val-cpu');
+            const genEl = document.getElementById('val-gen');
+            const freqEl = document.getElementById('val-cpu-freq');
+            const customCpuEl = document.getElementById('val-cpu-custom');
+
+            const cpuStyle = cpuVendor === 'intel'
+                ? { text: 'text-sky-300', border: 'border-sky-500/60' }
+                : cpuVendor === 'amd'
+                ? { text: 'text-orange-400', border: 'border-orange-500/60' }
+                : { text: 'text-zinc-100', border: 'border-zinc-400/60' };
+
+            [cpuVendorEl, cpuEl, genEl, freqEl].forEach(el => {
+                if (el) el.className = `w-full bg-appbg border ${cpuStyle.border} rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold ${cpuStyle.text}`;
+            });
+            if (customCpuEl) {
+                customCpuEl.className = `w-full bg-appbg border ${cpuStyle.border} rounded-xl px-3 py-2.5 text-sm font-bold ${cpuStyle.text} outline-none`;
+            }
+
+            const ramVal = parseInt(document.getElementById('val-ram').value, 10);
+            const ramEl = document.getElementById('val-ram');
+            const ramStyle = ramVal >= 32
+                ? { text: 'text-amber-300 font-black', border: 'border-amber-500/60' }
+                : ramVal >= 16
+                ? { text: 'text-emerald-300 font-bold', border: 'border-emerald-500/60' }
+                : { text: 'text-zinc-200 font-bold', border: 'border-borderc' };
+            if (ramEl) ramEl.className = `w-full bg-appbg border ${ramStyle.border} rounded-xl px-3 py-2.5 text-sm ${ramStyle.text}`;
+
+            const gpuVendor = document.getElementById('val-gpu-vendor').value;
+            const gpuVendorEl = document.getElementById('val-gpu-vendor');
+            const gpuModelEl = document.getElementById('val-gpu-model');
+            const gpuVramEl = document.getElementById('val-gpu-vram');
+
+            const gpuStyle = gpuVendor.startsWith('nvidia')
+                ? { text: 'text-emerald-400', border: 'border-emerald-500/60' }
+                : gpuVendor.startsWith('amd')
+                ? { text: 'text-rose-400', border: 'border-rose-500/60' }
+                : gpuVendor === 'intel_arc'
+                ? { text: 'text-sky-400', border: 'border-sky-500/60' }
+                : gpuVendor === 'apple_gpu'
+                ? { text: 'text-zinc-100', border: 'border-zinc-400/60' }
+                : { text: 'text-zinc-300', border: 'border-borderc' };
+
+            [gpuVendorEl, gpuModelEl, gpuVramEl].forEach(el => {
+                if (el) el.className = `w-full bg-card border ${gpuStyle.border} rounded-xl px-3 py-2 text-xs font-bold ${gpuStyle.text}`;
+            });
+        }
+
+        function updateBrandSeries() {
+            const brand = document.getElementById('val-brand').value;
+            const list = BRAND_SERIES[brand] || BRAND_SERIES.Other;
+            document.getElementById('val-series').innerHTML = list.map(s => `<option value="${s}">${brand} ${s}</option>`).join('');
+            calculateValuation();
+        }
+
+        function updateLaptopPreview() {
+            const brand = document.getElementById('val-brand').value;
+            const series = document.getElementById('val-series').value || '';
+            const model = document.getElementById('val-model').value.trim();
+            const fullName = model ? `${brand} ${series} ${model}` : `${brand} ${series}`;
+            const key = `${brand} ${series}`;
+
+            document.getElementById('preview-title').textContent = fullName;
+            document.getElementById('laptop-preview-brand').textContent = key;
+            document.getElementById('preview-google-link').href =
+                `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(fullName + ' laptop')}`;
+
+            const imgEl = document.getElementById('laptop-preview-img');
+            const fbEl = document.getElementById('laptop-preview-fallback');
+            if (LAPTOP_IMAGES[key]) {
+                imgEl.src = LAPTOP_IMAGES[key];
+                imgEl.classList.remove('hidden');
+                fbEl.classList.add('hidden');
+            } else {
+                imgEl.classList.add('hidden');
+                fbEl.classList.remove('hidden');
+            }
+        }
+
+        function updateCpuOptions() {
+            const d = CPU_DATA[document.getElementById('val-cpu-vendor').value];
+            document.getElementById('val-cpu').innerHTML = d.tiers.map(t => `<option value="${t.base}" ${t.selected ? 'selected' : ''}>${t.label}</option>`).join('');
+            document.getElementById('val-gen').innerHTML = d.gens.map(g => {
+                if (g.label === 'custom') return `<option value="custom">${g.display}</option>`;
+                return `<option value="${g.m}" ${g.selected ? 'selected' : ''}>${g.label}</option>`;
+            }).join('');
+            toggleCustomCpuGen();
+            calculateValuation();
+        }
+
+        function toggleCustomCpuGen() {
+            const isCustom = document.getElementById('val-gen').value === 'custom';
+            document.getElementById('custom-cpu-wrap').classList.toggle('hidden', !isCustom);
+        }
+
+        function updateGpuModels() {
+            const v = document.getElementById('val-gpu-vendor').value;
+            const list = GPU_LIST[v] || GPU_LIST.integrated;
+            document.getElementById('val-gpu-model').innerHTML = list.map(g => `<option value="${g.p}">${g.label}</option>`).join('');
+            if (v === 'integrated') document.getElementById('val-gpu-vram').value = '0';
+            toggleCustomVram();
+            calculateValuation();
+        }
+
+        function toggleCustomVram() {
+            const isCustom = document.getElementById('val-gpu-vram').value === 'custom';
+            document.getElementById('custom-vram-wrap').classList.toggle('hidden', !isCustom);
+        }
+
+        function getGpuInfo() {
+            const modelSel = document.getElementById('val-gpu-model');
+            const basePrice = parseFloat(modelSel?.value) || 0;
+            const vramSel = document.getElementById('val-gpu-vram').value;
+            const vramGb = vramSel === 'custom'
+                ? (parseFloat(document.getElementById('val-gpu-vram-custom').value) || 0)
+                : (parseFloat(vramSel) || 0);
+
+            const vramAdj = vramGb <= 0 ? 0 : vramGb <= 2 ? 0 : vramGb <= 3 ? 8 : vramGb <= 4 ? 15 : vramGb <= 6 ? 35 : vramGb <= 8 ? 60 : vramGb <= 12 ? 105 : vramGb <= 16 ? 150 : 220;
+            const ramGb = parseFloat(document.getElementById('val-ram').value) || 16;
+            const sharedGb = Math.round((ramGb / 2) * 10) / 10;
+            const totalOpen = vramGb + sharedGb;
+
+            const totalEl = document.getElementById('val-gpu-total-open');
+            if (totalEl) {
+                totalEl.textContent = vramGb > 0
+                    ? `${vramGb} GB VRAM + ${sharedGb} GB Shared ≈ ${totalOpen} GB`
+                    : `مدمج يفتح حتى ${sharedGb} GB من الرام`;
+            }
+
+            return {
+                label: modelSel?.options[modelSel.selectedIndex]?.text || 'Integrated',
+                vramGb,
+                totalOpen,
+                priceAdj: basePrice + vramAdj
+            };
+        }
+
+        function toggleCustomStorage() {
+            const isCustom = document.getElementById('val-storage-cap').value === 'custom';
+            document.getElementById('custom-storage-wrap').classList.toggle('hidden', !isCustom);
+        }
+
+        function getStorageInfo() {
+            const type = document.getElementById('val-storage-type').value;
+            const capVal = document.getElementById('val-storage-cap').value;
+            let gb = capVal === 'custom'
+                ? (parseFloat(document.getElementById('val-storage-custom').value) || 256)
+                : parseFloat(capVal);
+
+            let priceAdj = 0;
+            if (type === 'hdd') {
+                priceAdj = gb <= 128 ? -40 : gb <= 256 ? -35 : gb <= 512 ? -25 : gb <= 1024 ? -10 : 15;
+            } else {
+                if (gb <= 128) priceAdj = -15;
+                else if (gb <= 256) priceAdj = 0;
+                else if (gb <= 512) priceAdj = 35;
+                else if (gb <= 1024) priceAdj = 75;
+                else if (gb <= 2048) priceAdj = 140;
+                else priceAdj = 140 + Math.round((gb - 2048) / 1024) * 65;
+            }
+
+            const label = gb >= 1024 && gb % 1024 === 0
+                ? `${gb / 1024}TB ${type.toUpperCase()}`
+                : `${gb}GB ${type.toUpperCase()}`;
+
+            return { type, gb, priceAdj, label };
+        }
+
+        function getBrandSeriesMultiplier(brand, series) {
+            const s = (series || '').toLowerCase();
+            if (brand === 'Apple') return 1.18;
+            if (s.includes('xps') || s.includes('macbook pro') || s.includes('razer') || s.includes('alienware')) return 1.22;
+            if (s.includes('thinkpad') || s.includes('zbook') || s.includes('precision') || s.includes('workstation') || s.includes('rog') || s.includes('predator') || s.includes('legion')) return 1.15;
+            if (s.includes('elitebook') || s.includes('latitude') || s.includes('spectre') || s.includes('zenbook') || s.includes('surface') || s.includes('gram')) return 1.10;
+            if (s.includes('probook') || s.includes('envy') || s.includes('omen') || s.includes('tuf') || s.includes('nitro') || s.includes('thinkbook') || s.includes('yoga')) return 1.05;
+            if (s.includes('chromebook')) return 0.78;
+            if (s.includes('ideapad') || s.includes('inspiron') || s.includes('pavilion') || s.includes('aspire') || s.includes('extensa') || s.includes('15s')) return 0.94;
+            return 1.0;
+        }
+
+        function getHealthDeduction() {
+            const costMap = {
+                screen:   { warn: 20, fail: 65 },
+                battery:  { warn: 15, fail: 35 },
+                keyboard: { warn: 10, fail: 25 },
+                mouse:    { warn: 8,  fail: 20 },
+                sound:    { warn: 8,  fail: 18 },
+                ports:    { warn: 10, fail: 25 },
+                perf:     { warn: 15, fail: 45 },
+                body:     { warn: 12, fail: 30 }
+            };
+            return checklist.reduce((total, item) => {
+                const cfg = costMap[item.id];
+                if (!cfg) return total;
+                if (item.status === 'warn') return total + cfg.warn;
+                if (item.status === 'fail') return total + cfg.fail;
+                return total;
+            }, 0);
+        }
+
+        // FULL 104-KEY KEYBOARD
+        const KB_MAIN = [
+            [['Escape','Esc','w-9'],['F1','F1','w-7'],['F2','F2','w-7'],['F3','F3','w-7'],['F4','F4','w-7'],['F5','F5','w-7'],['F6','F6','w-7'],['F7','F7','w-7'],['F8','F8','w-7'],['F9','F9','w-7'],['F10','F10','w-8'],['F11','F11','w-8'],['F12','F12','w-8']],
+            [['Backquote','`','w-7'],['Digit1','1','w-7'],['Digit2','2','w-7'],['Digit3','3','w-7'],['Digit4','4','w-7'],['Digit5','5','w-7'],['Digit6','6','w-7'],['Digit7','7','w-7'],['Digit8','8','w-7'],['Digit9','9','w-7'],['Digit0','0','w-7'],['Minus','-','w-7'],['Equal','=','w-7'],['Backspace','⌫','w-12']],
+            [['Tab','Tab','w-10'],['KeyQ','Q','w-7'],['KeyW','W','w-7'],['KeyE','E','w-7'],['KeyR','R','w-7'],['KeyT','T','w-7'],['KeyY','Y','w-7'],['KeyU','U','w-7'],['KeyI','I','w-7'],['KeyO','O','w-7'],['KeyP','P','w-7'],['BracketLeft','[','w-7'],['BracketRight',']','w-7'],['Backslash','\\','w-9']],
+            [['CapsLock','Caps','w-12'],['KeyA','A','w-7'],['KeyS','S','w-7'],['KeyD','D','w-7'],['KeyF','F','w-7'],['KeyG','G','w-7'],['KeyH','H','w-7'],['KeyJ','J','w-7'],['KeyK','K','w-7'],['KeyL','L','w-7'],['Semicolon',';','w-7'],['Quote',"'",'w-7'],['Enter','Enter','w-14']],
+            [['ShiftLeft','Shift','w-16'],['KeyZ','Z','w-7'],['KeyX','X','w-7'],['KeyC','C','w-7'],['KeyV','V','w-7'],['KeyB','B','w-7'],['KeyN','N','w-7'],['KeyM','M','w-7'],['Comma',',','w-7'],['Period','.','w-7'],['Slash','/','w-7'],['ShiftRight','Shift','w-16']],
+            [['ControlLeft','Ctrl','w-10'],['MetaLeft','Win','w-9'],['AltLeft','Alt','w-9'],['Space','Space','w-44'],['AltRight','Alt','w-9'],['MetaRight','Win','w-9'],['ContextMenu','☰','w-9'],['ControlRight','Ctrl','w-10']]
+        ];
+        const KB_NAV = [
+            [['PrintScreen','Prt','w-8'],['ScrollLock','Scr','w-8'],['Pause','Pau','w-8']],
+            [['Insert','Ins','w-8'],['Home','Hm','w-8'],['PageUp','PU','w-8']],
+            [['Delete','Del','w-8'],['End','End','w-8'],['PageDown','PD','w-8']],
+            [['','gap','w-8']],
+            [['','gap','w-8'],['ArrowUp','↑','w-8'],['','gap','w-8']],
+            [['ArrowLeft','←','w-8'],['ArrowDown','↓','w-8'],['ArrowRight','→','w-8']]
+        ];
+        const KB_NUM = [
+            [['','gap','w-8']],
+            [['NumLock','Num','w-8'],['NumpadDivide','/','w-8'],['NumpadMultiply','*','w-8'],['NumpadSubtract','-','w-8']],
+            [['Numpad7','7','w-8'],['Numpad8','8','w-8'],['Numpad9','9','w-8'],['NumpadAdd','+','w-8']],
+            [['Numpad4','4','w-8'],['Numpad5','5','w-8'],['Numpad6','6','w-8'],['NumpadEnter','↵','w-8']],
+            [['Numpad1','1','w-8'],['Numpad2','2','w-8'],['Numpad3','3','w-8'],['NumpadDecimal','.','w-8']],
+            [['Numpad0','0','w-[68px]']]
+        ];
+        let testedKeys = new Set();
+
+        function renderKbBlock(id, rows) {
+            document.getElementById(id).innerHTML = rows.map(r => `<div class="flex gap-1 justify-center">${r.map(([code, label, w]) => code ? `<div data-code="${code}" class="kb-key ${w}">${label}</div>` : `<div class="${w} h-[26px]"></div>`).join('')}</div>`).join('');
+        }
+        function renderKeyboard() {
+            renderKbBlock('kb-main', KB_MAIN);
+            renderKbBlock('kb-nav', KB_NAV);
+            renderKbBlock('kb-numpad', KB_NUM);
+            document.getElementById('kb-total').textContent = document.querySelectorAll('[data-code]').length;
+        }
+        function resetKeyboard() {
+            testedKeys.clear();
+            document.querySelectorAll('[data-code]').forEach(el => el.classList.remove('pressed', 'active-now'));
+            document.getElementById('kb-count').textContent = '0';
+            document.getElementById('kb-last').textContent = '—';
+        }
+        window.addEventListener('keydown', e => {
+            if (!document.getElementById('pixel-overlay').classList.contains('hidden')) {
+                if (e.key === 'Escape') closePixelTest(); else nextPixelColor(); return;
+            }
+            const tag = document.activeElement.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+            e.preventDefault();
+            const el = document.querySelector(`[data-code="${e.code}"]`);
+            if (el) {
+                el.classList.add('pressed', 'active-now');
+                setTimeout(() => el.classList.remove('active-now'), 180);
+                testedKeys.add(e.code);
+                document.getElementById('kb-count').textContent = testedKeys.size;
+                document.getElementById('kb-last').textContent = el.textContent;
+                if (testedKeys.size >= 8) autoMark('keyboard', 'pass');
+            }
+        });
+
+        // Mouse Speed Tracker
+        let lastMouseX = null, lastMouseY = null, lastMouseTime = null, maxMouseSpeed = 0;
+        function trackMouseSpeed(e) {
+            const now = performance.now();
+            if (lastMouseTime !== null) {
+                const dt = (now - lastMouseTime) / 1000;
+                if (dt > 0.002) {
+                    const speed = Math.round(Math.hypot(e.clientX - lastMouseX, e.clientY - lastMouseY) / dt);
+                    const hz = Math.min(1000, Math.round(1 / dt));
+                    if (speed > maxMouseSpeed) maxMouseSpeed = speed;
+                    document.getElementById('mouse-speed-now').textContent = `${speed} px/s`;
+                    document.getElementById('mouse-speed-max').textContent = `${maxMouseSpeed} px/s`;
+                    document.getElementById('mouse-hz').textContent = `${hz} Hz`;
+                    if (speed > 200) autoMark('mouse', 'pass');
+                }
+            }
+            lastMouseX = e.clientX; lastMouseY = e.clientY; lastMouseTime = now;
+        }
+        function handleMousePad(e) {
+            const b = e.button === 0 ? 'زر أيسر' : e.button === 2 ? 'زر أيمن' : 'زر وسط';
+            document.getElementById('mouse-status').textContent = `تم النقر: ${b} ✅`;
+            autoMark('mouse', 'pass');
+        }
+        function handleMouseWheel(e) {
+            e.preventDefault();
+            document.getElementById('mouse-status').textContent = e.deltaY < 0 ? 'تمرير للأعلى (Scroll Up) ✅' : 'تمرير للأسفل (Scroll Down) ✅';
+            autoMark('mouse', 'pass');
+        }
+        function resetMouseStats() {
+            maxMouseSpeed = 0; lastMouseTime = null;
+            document.getElementById('mouse-speed-now').textContent = '0 px/s';
+            document.getElementById('mouse-speed-max').textContent = '0 px/s';
+            document.getElementById('mouse-hz').textContent = '0 Hz';
+            document.getElementById('mouse-status').textContent = 'بانتظار الحركة أو النقر...';
+        }
+
+        function detectSystemInfo() {
+            document.getElementById('sys-cpu').textContent = navigator.hardwareConcurrency ? `${navigator.hardwareConcurrency} Threads` : 'غير متاح';
+            const mem = navigator.deviceMemory;
+            document.getElementById('sys-ram').textContent = mem ? (mem >= 8 ? '8GB+ (حد المتصفح)' : `~${mem} GB`) : 'غير متاح';
+            const dpr = window.devicePixelRatio || 1;
+            document.getElementById('sys-screen').textContent = `${Math.round(screen.width * dpr)}×${Math.round(screen.height * dpr)}`;
+            try {
+                const gl = document.createElement('canvas').getContext('webgl');
+                const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+                let raw = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'GPU مدمج';
+                raw = raw.replace(/^ANGLE\s*\(/i, '').replace(/\)$/, '').split(',')[1] || raw;
+                document.getElementById('sys-gpu').textContent = raw.trim();
+            } catch (e) { document.getElementById('sys-gpu').textContent = 'غير متاح'; }
+            if ('getBattery' in navigator) {
+                navigator.getBattery().then(b => {
+                    document.getElementById('sys-battery').textContent = `${Math.round(b.level * 100)}% ${b.charging ? '⚡' : ''}`;
+                    if (b.level > 0.1) autoMark('battery', 'pass');
+                }).catch(() => { document.getElementById('sys-battery').textContent = navigator.onLine ? 'متصل' : 'غير متصل'; });
+            } else { document.getElementById('sys-battery').textContent = navigator.onLine ? 'متصل' : 'غير متصل'; }
+        }
+
+        function evaluateTemps() {
+            const m = Math.max(parseFloat(document.getElementById('temp-cpu').value) || 0, parseFloat(document.getElementById('temp-gpu').value) || 0);
+            if (!m) return;
+            autoMark('perf', m < 70 ? 'pass' : m < 85 ? 'warn' : 'fail');
+        }
+
+        function renderChecklist() {
+            document.getElementById('checklist-container').innerHTML = checklist.map((item, idx) => `
+                <div class="border ${item.status==='pass'?'border-amber-500/50 bg-amber-950/20':item.status==='warn'?'border-yellow-500/50 bg-yellow-950/20':item.status==='fail'?'border-rose-500/50 bg-rose-950/20':'border-borderc/80 bg-appbg/60'} rounded-2xl p-3 flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-white"><i class="fa-solid ${item.icon} ml-1.5 text-amber-400"></i>${item.title}</span>
+                    <div class="flex gap-1">
+                        <button onclick="setStatus(${idx},'pass')" class="px-2 py-1 rounded-lg text-[11px] font-bold ${item.status==='pass'?'bg-amber-500 text-appbg':'bg-card text-amber-300 border border-borderc'}">سليم</button>
+                        <button onclick="setStatus(${idx},'warn')" class="px-2 py-1 rounded-lg text-[11px] font-bold ${item.status==='warn'?'bg-yellow-500 text-appbg':'bg-card text-yellow-300 border border-borderc'}">ملاحظة</button>
+                        <button onclick="setStatus(${idx},'fail')" class="px-2 py-1 rounded-lg text-[11px] font-bold ${item.status==='fail'?'bg-rose-500 text-white':'bg-card text-rose-300 border border-borderc'}">عطل</button>
+                    </div>
+                </div>
+            `).join('');
+            const checked = checklist.filter(i => i.status !== 'unchecked');
+            const score = checked.length ? Math.round((checked.reduce((a, b) => a + (b.status==='pass'?1:b.status==='warn'?0.5:0), 0) / checked.length) * 100) : 0;
+            document.getElementById('header-health').textContent = `${score}%`;
+            document.getElementById('rep-health').textContent = `${score}%`;
+            calculateValuation();
+        }
+        function setStatus(i, s) { checklist[i].status = checklist[i].status === s ? 'unchecked' : s; renderChecklist(); }
+        function markAllPass() { checklist.forEach(i => i.status = 'pass'); renderChecklist(); showToast('تم تحديد الكل سليم'); }
+
+        const colors = ['#ef4444','#22c55e','#3b82f6','#ffffff','#000000','#808080']; let ci = 0;
+        function openPixelTest() { ci = 0; document.getElementById('pixel-overlay').style.backgroundColor = colors[0]; document.getElementById('pixel-overlay').classList.remove('hidden'); }
+        function nextPixelColor() { ci = (ci + 1) % 6; document.getElementById('pixel-overlay').style.backgroundColor = colors[ci]; document.getElementById('pixel-color-name').textContent = `لون ${ci + 1} / 6`; }
+        function prevPixelColor() { ci = (ci + 5) % 6; document.getElementById('pixel-overlay').style.backgroundColor = colors[ci]; }
+        function closePixelTest() { document.getElementById('pixel-overlay').classList.add('hidden'); autoMark('screen', 'pass'); }
+
+        function playStereoTone(ch) {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator(), pan = ctx.createStereoPanner();
+                pan.pan.value = ch === 'left' ? -1 : ch === 'right' ? 1 : 0;
+                osc.connect(pan); pan.connect(ctx.destination);
+                osc.start(); osc.stop(ctx.currentTime + 0.5);
+                autoMark('sound', 'pass'); showToast('تم تشغيل نغمة الصوت');
+            } catch (e) {}
+        }
+
+        function calculateValuation() {
+            const brand = document.getElementById('val-brand').value;
+            const series = document.getElementById('val-series').value;
+            const base = parseFloat(document.getElementById('val-cpu').value) || 170;
+            const genRaw = document.getElementById('val-gen').value;
+            const mult = genRaw === 'custom' ? 1.15 : (parseFloat(genRaw) || 1);
+            const cpuFreq = parseFloat(document.getElementById('val-cpu-freq')?.value) || 0;
+            const brandMult = getBrandSeriesMultiplier(brand, series);
+
+            const ram = { '4': -20, '8': 0, '16': 35, '24': 60, '32': 85, '64': 160 }[document.getElementById('val-ram').value] || 0;
+            const st = getStorageInfo().priceAdj;
+            const gpu = getGpuInfo().priceAdj;
+            const display = parseFloat(document.getElementById('val-display').value) || 0;
+            const refresh = parseFloat(document.getElementById('val-refresh-rate').value) || 0;
+            const chg = { original: 0, generic: -15, missing: -35 }[document.getElementById('val-charger').value] || 0;
+            const defectDeduction = getHealthDeduction();
+
+            const dedEl = document.getElementById('val-defect-deduction');
+            if (dedEl) dedEl.textContent = `-$${defectDeduction}`;
+
+            const cur = document.getElementById('val-currency').value;
+            const marketMult = MARKET_FACTOR[cur] || 1.0;
+
+            const rawUsd = Math.round(((base * mult) * brandMult) + cpuFreq + ram + st + gpu + display + refresh + chg - defectDeduction);
+            const mid = Math.max(55, Math.round(rawUsd * marketMult));
+            const min = Math.round(mid * 0.93);
+            const max = Math.round(mid * 1.07);
+
+            const customRate = parseFloat(document.getElementById('val-custom-rate').value);
+            const rate = (customRate > 0) ? customRate : RATES[cur];
+
+            const txt = cur === 'USD'
+                ? `$${min} - $${max}`
+                : `${Math.round(min * rate).toLocaleString()} - ${Math.round(max * rate).toLocaleString()} ${cur}`;
+
+            document.getElementById('val-price-range').textContent = txt;
+            document.getElementById('rep-price').textContent = txt;
+
+            const sub = document.getElementById('val-price-usd-sub');
+            if (cur !== 'USD') {
+                sub.textContent = `يعادل تقريباً: $${min} - $${max} (خصم الأعطال: -$${defectDeduction})`;
+                sub.classList.remove('hidden');
+            } else {
+                sub.classList.add('hidden');
+            }
+
+            updateLaptopPreview();
+            applyDynamicColors();
+            return txt;
+        }
+
+        function goToStep(n) {
+            [1,2,3].forEach(i => {
+                document.getElementById(`step-${i}`).classList.toggle('hidden', i !== n);
+                document.getElementById(`stepper-btn-${i}`).className = i === n
+                    ? 'p-2.5 rounded-xl flex items-center justify-center gap-2 border border-amber-500/50 bg-amber-500/15 text-amber-200 text-xs sm:text-sm font-bold'
+                    : 'p-2.5 rounded-xl flex items-center justify-center gap-2 border border-transparent text-zinc-400 text-xs sm:text-sm font-bold';
+            });
+            if (n === 3) {
+                const brand = document.getElementById('val-brand').value;
+                const series = document.getElementById('val-series').value;
+                const model = document.getElementById('val-model').value.trim();
+                const cpuSel = document.getElementById('val-cpu');
+                const genSel = document.getElementById('val-gen');
+                const genTxt = genSel.value === 'custom'
+                    ? (document.getElementById('val-cpu-custom').value.trim() || 'مخصص')
+                    : genSel.options[genSel.selectedIndex].text;
+                const freqSel = document.getElementById('val-cpu-freq');
+                const freqTxt = freqSel ? freqSel.options[freqSel.selectedIndex].text.split(' (')[0] : '';
+                const gpuInfo = getGpuInfo();
+                document.getElementById('rep-model').textContent = model ? `${brand} ${series} (${model})` : `${brand} ${series}`;
+                document.getElementById('rep-cpu').textContent = `${cpuSel.options[cpuSel.selectedIndex].text} • ${genTxt} • ${freqTxt}`;
+                document.getElementById('rep-gpu-storage').textContent = `${gpuInfo.label}${gpuInfo.vramGb > 0 ? ' (' + gpuInfo.vramGb + 'GB)' : ''} | ${getStorageInfo().label}`;
+                calculateValuation();
+                document.getElementById('rep-checklist').innerHTML = checklist.map(i => `<div class="flex justify-between bg-appbg px-3 py-2 rounded-xl border border-borderc/60"><span>${i.title}</span><strong class="${i.status==='pass'?'text-amber-400':i.status==='warn'?'text-yellow-400':i.status==='fail'?'text-rose-400':'text-zinc-500'}">${i.status==='pass'?'سليم':i.status==='warn'?'ملاحظة':i.status==='fail'?'عطل':'—'}</strong></div>`).join('');
+            }
+        }
+
+        function getReportText() {
+            const brand = document.getElementById('val-brand').value;
+            const series = document.getElementById('val-series').value;
+            const model = document.getElementById('val-model').value.trim();
+            const cpuSel = document.getElementById('val-cpu');
+            const genSel = document.getElementById('val-gen');
+            const genTxt = genSel.value === 'custom'
+                ? (document.getElementById('val-cpu-custom').value.trim() || 'مخصص')
+                : genSel.options[genSel.selectedIndex].text;
+            const freqSel = document.getElementById('val-cpu-freq');
+            const freqTxt = freqSel ? freqSel.options[freqSel.selectedIndex].text.split(' (')[0] : '';
+            const gpuInfo = getGpuInfo();
+            const dispSel = document.getElementById('val-display');
+            const refSel = document.getElementById('val-refresh-rate');
+            return `تقرير فحص الكمبيوتر السريع - المهندس أحمد العثمان\nالجهاز: ${brand} ${series}${model ? ' (' + model + ')' : ''}\nالمعالج: ${cpuSel.options[cpuSel.selectedIndex].text} - ${genTxt} (${freqTxt})\nالشاشة: ${dispSel.options[dispSel.selectedIndex].text} @ ${refSel.options[refSel.selectedIndex].text}\nكرت الشاشة: ${gpuInfo.label}${gpuInfo.vramGb > 0 ? ' (' + gpuInfo.vramGb + 'GB VRAM / Total ≈ ' + gpuInfo.totalOpen + 'GB)' : ''}\nالتخزين: ${getStorageInfo().label}\nالصحة: ${document.getElementById('header-health').textContent}\nأعلى سرعة فأرة: ${maxMouseSpeed} px/s\nالسعر التقديري: ${calculateValuation()}`;
+        }
+        function copyFullReport() { navigator.clipboard.writeText(getReportText()).then(() => showToast('تم نسخ التقرير')); }
+        function sendWhatsApp() { window.open(`https://wa.me/?text=${encodeURIComponent(getReportText())}`, '_blank'); }
+
+        window.onload = () => {
+            detectSystemInfo();
+            updateBrandSeries();
+            updateCpuOptions();
+            updateGpuModels();
+            toggleCustomStorage();
+            renderKeyboard();
+            renderChecklist();
+            calculateValuation();
+        };
+    </script>
+</body>
+</html>
